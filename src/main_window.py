@@ -1,0 +1,460 @@
+"""
+主窗口实现
+"""
+
+import os
+import sys
+from typing import List, Optional, Dict, Any
+from pathlib import Path
+
+from PySide6.QtWidgets import (
+    QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QTreeView,
+    QTreeWidgetItem, QHeaderView, QCheckBox, QLineEdit, QPushButton,
+    QFileDialog, QMessageBox, QGroupBox, QLabel, QSplitter
+)
+from PySide6.QtCore import Qt, QTimer, Signal, QObject, QSortFilterProxyModel, QModelIndex
+from PySide6.QtGui import QFont, QIcon, QStandardItemModel, QStandardItem
+
+from ui_main_window import Ui_MainWindow
+from filesystem import DeviceManager, DirectoryScanner, FileMover, FileInfo
+
+
+class MainWindow(QMainWindow):
+    """主窗口类"""
+
+    def __init__(self):
+        super().__init__()
+        self.ui = Ui_MainWindow()
+        self.ui.setupUi(self)
+
+        # 初始化组件
+        self.device_manager = DeviceManager()
+        self.directory_scanner = DirectoryScanner()
+        self.file_mover = FileMover()
+
+        # 初始化模型
+        self.source_model = QStandardItemModel()
+        self.target_model = QStandardItemModel()
+        self.source_filter_model = QSortFilterProxyModel()
+        self.target_filter_model = QSortFilterProxyModel()
+
+        # 初始化状态
+        self.source_tree_root: Optional[FileInfo] = None
+        self.target_tree_root: Optional[FileInfo] = None
+
+        # 连接信号
+        self._connect_signals()
+
+        # 设置界面
+        self._setup_ui()
+
+        # 启动时检查设备状态
+        self._update_mount_button_state()
+
+    def _connect_signals(self):
+        """连接所有信号和槽"""
+        # 挂载按钮
+        self.ui.mountButton.clicked.connect(self._on_mount_button_clicked)
+
+        # 浏览按钮
+        self.ui.browseButton.clicked.connect(self._on_browse_button_clicked)
+
+        # 刷新按钮
+        self.ui.refreshButton.clicked.connect(self._on_refresh_button_clicked)
+
+        # 移动按钮
+        self.ui.moveButton.clicked.connect(self._on_move_button_clicked)
+
+        # 筛选输入框
+        self.ui.sourceFilterEdit.textChanged.connect(self._on_source_filter_text_changed)
+        self.ui.targetFilterEdit.textChanged.connect(self._on_target_filter_text_changed)
+
+    def _setup_ui(self):
+        """设置界面"""
+        # 设置源TreeView
+        self._setup_tree_view(self.ui.sourceTree, self.source_model, self.source_filter_model)
+
+        # 设置目标TreeView
+        self._setup_tree_view(self.ui.targetTree, self.target_model, self.target_filter_model)
+
+        # 设置默认目标路径
+        self.ui.targetPathEdit.setText("/media")
+
+        # 设置窗口标题
+        self.setWindowTitle("文件管理器 - 移动设备文件同步器")
+
+    def _setup_tree_view(self, tree_view, model, filter_model):
+        """设置TreeView和相关模型"""
+        # 设置列标题
+        model.setHorizontalHeaderLabels(["名称", "大小", "修改时间", "选择"])
+
+        # 设置模型
+        filter_model.setSourceModel(model)
+        filter_model.setFilterCaseSensitivity(Qt.CaseInsensitive)
+        filter_model.setFilterKeyColumn(0)  # 在名称列中筛选
+        filter_model.setRecursiveFilteringEnabled(True)  # 启用递归筛选
+        tree_view.setModel(filter_model)
+
+        # 设置列宽策略
+        tree_view.header().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        tree_view.header().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        tree_view.header().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        tree_view.header().setSectionResizeMode(3, QHeaderView.Fixed)
+        tree_view.setColumnWidth(3, 50)  # 选择列宽度
+
+        # 设置展开状态
+        tree_view.expandAll()
+
+    def _on_mount_button_clicked(self):
+        """挂载按钮点击处理"""
+        if not self.device_manager.is_mounted:
+            # 执行挂载
+            mount_point, error_msg = self.device_manager.mount_device()
+            if mount_point:
+                self.ui.sourcePathEdit.setText(mount_point)
+                self.directory_scanner.set_source_path(mount_point)
+                self.ui.mountButton.setText("卸载移动设备")
+                self._show_status_message("移动设备挂载成功", 3000)
+                self._refresh_trees()
+            else:
+                # 显示具体的错误信息
+                error_title = "挂载失败"
+                if error_msg:
+                    QMessageBox.warning(self, error_title, error_msg)
+                else:
+                    QMessageBox.warning(self, error_title, "无法挂载移动设备，请检查设备连接和权限。")
+        else:
+            # 执行卸载
+            if self.device_manager.unmount_device():
+                self.ui.sourcePathEdit.clear()
+                self.directory_scanner.set_source_path(None)
+                self.ui.mountButton.setText("挂载移动设备")
+                self._show_status_message("移动设备卸载成功", 3000)
+                self._refresh_trees()
+            else:
+                QMessageBox.warning(self, "卸载失败", "无法卸载移动设备。")
+
+    def _on_browse_button_clicked(self):
+        """浏览按钮点击处理"""
+        current_path = self.ui.targetPathEdit.text()
+        if not os.path.exists(current_path):
+            current_path = "/media"
+
+        selected_path = QFileDialog.getExistingDirectory(
+            self, "选择目标文件夹", current_path
+        )
+
+        if selected_path:
+            self.ui.targetPathEdit.setText(selected_path)
+            self.directory_scanner.set_target_path(selected_path)
+            self._refresh_trees()
+
+    def _on_refresh_button_clicked(self):
+        """刷新按钮点击处理"""
+        self._refresh_trees()
+
+    def _on_move_button_clicked(self):
+        """移动按钮点击处理"""
+        # 获取选中的项目
+        selected_items = self._get_selected_items()
+        if not selected_items:
+            QMessageBox.information(self, "无选择", "请先选择要移动的文件或文件夹。")
+            return
+
+        # 确定移动方向
+        source_items = []
+        target_items = []
+
+        # 获取所有源项目和目标项目的路径集合
+        all_source_paths = set()
+        all_target_paths = set()
+
+        for item in self._get_source_items():
+            all_source_paths.add(item.path)
+
+        for item in self._get_target_items():
+            all_target_paths.add(item.path)
+
+        for item in selected_items:
+            if item.path in all_source_paths:
+                source_items.append(item.name)
+            elif item.path in all_target_paths:
+                target_items.append(item.name)
+
+        if not source_items and not target_items:
+            QMessageBox.information(self, "无项目", "没有找到有效的移动项目。")
+            return
+
+        # 显示确认对话框
+        from confirm_dialog import ConfirmDialog
+        dialog = ConfirmDialog(self)
+
+        # 准备预览信息
+        preview_text = "将执行以下移动操作：\n\n"
+
+        if source_items:
+            source_path = self.directory_scanner.source_path
+            target_path = self.directory_scanner.target_path
+            preview_text += f"从源设备移动到本地：\n"
+            for item in source_items:
+                preview_text += f"  {item}\n"
+
+        if target_items:
+            if source_items:
+                preview_text += "\n"
+            source_path = self.directory_scanner.target_path
+            target_path = self.directory_scanner.source_path
+            preview_text += f"从本地移动到源设备：\n"
+            for item in target_items:
+                preview_text += f"  {item}\n"
+
+        dialog.set_preview_text(preview_text)
+
+        if dialog.exec() == dialog.DialogCode.Accepted:
+            self._execute_move(source_items, target_items)
+
+    def _on_source_filter_text_changed(self, text):
+        """源筛选文本改变处理"""
+        self.source_filter_model.setFilterFixedString(text)
+        # 强制刷新显示
+        self.ui.sourceTree.viewport().update()
+
+    def _on_target_filter_text_changed(self, text):
+        """目标筛选文本改变处理"""
+        self.target_filter_model.setFilterFixedString(text)
+        # 强制刷新显示
+        self.ui.targetTree.viewport().update()
+
+    def _refresh_trees(self):
+        """刷新树形结构"""
+        try:
+            # 获取对比数据
+            source_info, target_info = self.directory_scanner.get_comparison_data()
+
+            # 更新源树
+            self._update_model(self.source_model, source_info)
+
+            # 更新目标树
+            self._update_model(self.target_model, target_info)
+
+            # 更新状态
+            source_count = self._count_items(source_info)
+            target_count = self._count_items(target_info)
+
+            self._show_status_message(
+                f"刷新完成 - 源: {source_count} 项, 目标: {target_count} 项", 2000
+            )
+
+        except Exception as e:
+            QMessageBox.warning(self, "刷新失败", f"无法扫描目录：{str(e)}")
+
+    def _update_model(self, model: QStandardItemModel, root_info: Optional[FileInfo]):
+        """更新模型数据"""
+        model.clear()
+
+        if not root_info:
+            return
+
+        # 创建根节点（一行包含多个列）
+        root_items = self._create_standard_item_row(root_info)
+        model.appendRow(root_items)
+
+        # 递归添加子项
+        self._populate_model(model, root_items[0], root_info)
+
+    def _create_standard_item_row(self, file_info: FileInfo) -> List[QStandardItem]:
+        """创建一行QStandardItem"""
+        # 名称列
+        name_item = QStandardItem(file_info.name)
+
+        # 大小列
+        size_text = self._format_size(file_info.size)
+        size_item = QStandardItem(size_text)
+
+        # 修改时间列
+        time_item = QStandardItem(file_info.modified_time.strftime("%Y-%m-%d %H:%M"))
+
+        # 选择列（复选框）
+        checkbox_item = QStandardItem()
+        checkbox_item.setCheckable(True)
+        checkbox_item.setData(file_info, Qt.UserRole)  # 存储文件信息
+
+        # 设置字体
+        font = QFont()
+        if file_info.is_directory:
+            font.setBold(True)
+        for item in [name_item, size_item, time_item, checkbox_item]:
+            item.setFont(font)
+
+        return [name_item, size_item, time_item, checkbox_item]
+
+    def _populate_model(self, model: QStandardItemModel, parent_item: QStandardItem, parent_info: FileInfo):
+        """递归填充模型"""
+        for child_info in parent_info.children:
+            # 创建子项行
+            child_items = self._create_standard_item_row(child_info)
+            parent_item.appendRow(child_items)
+
+            # 递归处理子目录
+            if child_info.is_directory and child_info.children:
+                self._populate_model(model, child_items[0], child_info)
+
+
+
+    def _update_mount_button_state(self):
+        """更新挂载按钮状态"""
+        # 这里可以添加检查设备状态的逻辑
+        pass
+
+    def _get_selected_items(self) -> List[FileInfo]:
+        """获取所有选中的项目"""
+        selected_items = []
+
+        def collect_selected_items(model, parent_index):
+            for row in range(model.rowCount(parent_index)):
+                index = model.index(row, 3, parent_index)  # 选择列是第3列
+                item = model.itemFromIndex(index)
+                if item and item.checkState() == Qt.Checked:
+                    file_info = item.data(Qt.UserRole)
+                    if file_info:
+                        selected_items.append(file_info)
+
+                # 递归检查子项
+                child_index = model.index(row, 0, parent_index)
+                collect_selected_items(model, child_index)
+
+        # 检查源模型
+        collect_selected_items(self.source_model, QModelIndex())
+
+        # 检查目标模型
+        collect_selected_items(self.target_model, QModelIndex())
+
+        return selected_items
+
+    def _get_source_items(self) -> List[FileInfo]:
+        """获取源树中的项目"""
+        items = []
+
+        def collect_items(model, parent_index):
+            for row in range(model.rowCount(parent_index)):
+                index = model.index(row, 3, parent_index)  # 选择列是第3列
+                item = model.itemFromIndex(index)
+                file_info = item.data(Qt.UserRole)
+                if file_info:
+                    items.append(file_info)
+
+                # 递归检查子项
+                child_index = model.index(row, 0, parent_index)
+                collect_items(model, child_index)
+
+        collect_items(self.source_model, QModelIndex())
+        return items
+
+    def _get_target_items(self) -> List[FileInfo]:
+        """获取目标树中的项目"""
+        items = []
+
+        def collect_items(model, parent_index):
+            for row in range(model.rowCount(parent_index)):
+                index = model.index(row, 3, parent_index)  # 选择列是第3列
+                item = model.itemFromIndex(index)
+                file_info = item.data(Qt.UserRole)
+                if file_info:
+                    items.append(file_info)
+
+                # 递归检查子项
+                child_index = model.index(row, 0, parent_index)
+                collect_items(model, child_index)
+
+        collect_items(self.target_model, QModelIndex())
+        return items
+
+    def _count_items(self, root_info: Optional[FileInfo]) -> int:
+        """计算项目数量"""
+        if not root_info:
+            return 0
+
+        count = 1  # 根节点
+        for child in root_info.children:
+            if child.is_directory:
+                count += self._count_items_recursive(child)
+            else:
+                count += 1
+
+        return count
+
+    def _count_items_recursive(self, info: FileInfo) -> int:
+        """递归计算项目数量"""
+        count = 1
+        for child in info.children:
+            if child.is_directory:
+                count += self._count_items_recursive(child)
+            else:
+                count += 1
+        return count
+
+
+    def _execute_move(self, source_items: List[str], target_items: List[str]):
+        """执行移动操作"""
+        try:
+            results = {'success': [], 'failed': [], 'errors': []}
+
+            # 移动源设备项目到本地
+            if source_items:
+                source_path = self.directory_scanner.source_path
+                target_path = self.directory_scanner.target_path
+                result = self.file_mover.move_files(source_path, target_path, source_items)
+                results['success'].extend(result['success'])
+                results['failed'].extend(result['failed'])
+                results['errors'].extend(result['errors'])
+
+            # 移动本地项目到源设备
+            if target_items:
+                source_path = self.directory_scanner.target_path
+                target_path = self.directory_scanner.source_path
+                result = self.file_mover.move_files(source_path, target_path, target_items)
+                results['success'].extend(result['success'])
+                results['failed'].extend(result['failed'])
+                results['errors'].extend(result['errors'])
+
+            # 显示结果
+            self._show_move_results(results)
+            self._refresh_trees()
+
+        except Exception as e:
+            QMessageBox.critical(self, "移动失败", f"执行移动时发生错误：{str(e)}")
+
+    def _show_move_results(self, results: Dict[str, Any]):
+        """显示移动结果"""
+        message = "移动操作完成：\n\n"
+
+        if results['success']:
+            message += f"成功: {len(results['success'])} 项\n"
+
+        if results['failed']:
+            message += f"失败: {len(results['failed'])} 项\n"
+
+        if results['errors']:
+            message += f"错误: {len(results['errors'])} 项\n"
+
+        if not results['success'] and not results['failed'] and not results['errors']:
+            message += "没有项目被移动。\n"
+
+        QMessageBox.information(self, "移动结果", message)
+
+    def _format_size(self, size_bytes: int) -> str:
+        """格式化文件大小"""
+        if size_bytes == 0:
+            return "0 B"
+
+        size_names = ["B", "KB", "MB", "GB", "TB"]
+        i = 0
+        while size_bytes >= 1024.0 and i < len(size_names) - 1:
+            size_bytes /= 1024.0
+            i += 1
+
+        return f"{size_bytes:.1f} {size_names[i]}"
+
+    def _show_status_message(self, message: str, timeout: int = 0):
+        """显示状态栏消息"""
+        self.statusBar().showMessage(message, timeout)

@@ -1,0 +1,18 @@
+[project]
+name = "file-manager"
+version = "0.1.0"
+description = "GUI file manager for syncing data between mobile devices and local storage"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "pyside6>=6.9.2",
+    "qdarkstyle>=3.2.3",
+]
+
+[project.scripts]
+file-manager = "src.main:main"
+
+[tool.uv]
+dev-dependencies = [
+    "pytest>=7.0.0",
+]

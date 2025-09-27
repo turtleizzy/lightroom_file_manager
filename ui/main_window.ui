@@ -1,0 +1,332 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1200</width>
+    <height>800</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>File Manager - 移动设备文件同步器</string>
+  </property>
+  <property name="styleSheet">
+   <string notr="true">QMainWindow {
+    background-color: #2b2b2b;
+}
+
+QLabel {
+    color: #ffffff;
+    font-size: 12px;
+}
+
+QPushButton {
+    background-color: #404040;
+    color: #ffffff;
+    border: 1px solid #555555;
+    border-radius: 8px;
+    padding: 12px 24px;
+    font-size: 14px;
+    min-height: 40px;
+    min-width: 80px;
+}
+
+QPushButton:hover {
+    background-color: #505050;
+    border-color: #666666;
+}
+
+QPushButton:pressed {
+    background-color: #303030;
+}
+
+QPushButton:disabled {
+    background-color: #333333;
+    color: #666666;
+    border-color: #444444;
+}
+
+QLineEdit {
+    background-color: #404040;
+    color: #ffffff;
+    border: 1px solid #555555;
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 12px;
+    min-height: 32px;
+}
+
+QLineEdit:focus {
+    border-color: #007acc;
+}
+
+QTreeView {
+    background-color: #2b2b2b;
+    color: #ffffff;
+    border: 1px solid #555555;
+    border-radius: 6px;
+    font-size: 11px;
+}
+
+QTreeView::item {
+    padding: 4px;
+    border-bottom: 1px solid #3a3a3a;
+}
+
+QTreeView::item:selected {
+    background-color: #404040;
+}
+
+QTreeView::item:hover {
+    background-color: #353535;
+}
+
+QTreeView::branch {
+    background: transparent;
+    border: none;
+}
+
+QTreeView::branch:has-siblings:!adjoins-item {
+    border-image: none;
+}
+
+QTreeView::branch:has-siblings:adjoins-item {
+    border-image: none;
+}
+
+QTreeView::branch:!has-children:!has-siblings:adjoins-item {
+    border-image: none;
+}
+
+QTreeView::branch:has-children:!has-siblings:closed,
+QTreeView::branch:closed:has-children:has-siblings {
+    border-image: none;
+    image: none;
+}
+
+QTreeView::branch:open:has-children:!has-siblings,
+QTreeView::branch:open:has-children:has-siblings {
+    border-image: none;
+    image: none;
+}
+
+QCheckBox {
+    color: #ffffff;
+    spacing: 8px;
+    font-size: 12px;
+}
+
+QCheckBox::indicator {
+    width: 20px;
+    height: 20px;
+    border: 2px solid #555555;
+    border-radius: 3px;
+    background-color: #2b2b2b;
+}
+
+QCheckBox::indicator:checked {
+    background-color: #007acc;
+    border-color: #007acc;
+}
+
+QGroupBox {
+    color: #ffffff;
+    border: 1px solid #555555;
+    border-radius: 6px;
+    margin-top: 1ex;
+    font-weight: bold;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0 5px 0 5px;
+    color: #ffffff;
+    background-color: #2b2b2b;
+}
+
+QLabel {
+    color: #ffffff;
+    font-size: 12px;
+}</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="verticalLayout">
+    <item>
+     <layout class="QHBoxLayout" name="topLayout">
+      <item>
+       <widget class="QGroupBox" name="sourceGroup">
+        <property name="title">
+         <string>源设备 (移动设备)</string>
+        </property>
+        <layout class="QVBoxLayout" name="sourceLayout">
+         <item>
+          <widget class="QPushButton" name="mountButton">
+           <property name="text">
+            <string>挂载移动设备</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLineEdit" name="sourcePathEdit">
+           <property name="placeholderText">
+            <string>移动设备挂载路径</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QGroupBox" name="targetGroup">
+        <property name="title">
+         <string>目标存储 (本地)</string>
+        </property>
+        <layout class="QVBoxLayout" name="targetLayout">
+         <item>
+          <widget class="QPushButton" name="browseButton">
+           <property name="text">
+            <string>选择目标文件夹</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLineEdit" name="targetPathEdit">
+           <property name="text">
+            <string>/media</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+     </layout>
+    </item>
+    <item>
+     <layout class="QHBoxLayout" name="controlsLayout">
+      <item>
+       <widget class="QLabel" name="sourceFilterLabel">
+        <property name="text">
+         <string>源筛选:</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLineEdit" name="sourceFilterEdit">
+        <property name="placeholderText">
+         <string>筛选源文件...</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="targetFilterLabel">
+        <property name="text">
+         <string>目标筛选:</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLineEdit" name="targetFilterEdit">
+        <property name="placeholderText">
+         <string>筛选目标文件...</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="refreshButton">
+        <property name="text">
+         <string>刷新</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QPushButton" name="moveButton">
+        <property name="text">
+         <string>移动选中项</string>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">QPushButton {
+    background-color: #007acc;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 24px;
+    font-size: 14px;
+    font-weight: bold;
+    min-height: 40px;
+    min-width: 100px;
+}
+
+QPushButton:hover {
+    background-color: #005a9e;
+}
+
+QPushButton:pressed {
+    background-color: #004080;
+}
+
+QPushButton:disabled {
+    background-color: #333333;
+    color: #666666;
+}</string>
+       </property>
+      </widget>
+     </item>
+     </layout>
+    </item>
+    <item>
+     <layout class="QHBoxLayout" name="contentLayout">
+      <item>
+       <widget class="QGroupBox" name="sourceTreeGroup">
+        <property name="title">
+         <string>源文件结构</string>
+        </property>
+        <layout class="QVBoxLayout" name="sourceTreeLayout">
+         <item>
+          <widget class="QTreeView" name="sourceTree">
+           <property name="headerHidden">
+            <bool>false</bool>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+      <item>
+       <widget class="QGroupBox" name="targetTreeGroup">
+        <property name="title">
+         <string>目标文件结构</string>
+        </property>
+        <layout class="QVBoxLayout" name="targetTreeLayout">
+         <item>
+          <widget class="QTreeView" name="targetTree">
+           <property name="headerHidden">
+            <bool>false</bool>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </widget>
+      </item>
+     </layout>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QMenuBar" name="menubar">
+   <property name="geometry">
+    <rect>
+     <x>0</x>
+     <y>0</y>
+     <width>1200</width>
+     <height>22</height>
+    </rect>
+   </property>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
