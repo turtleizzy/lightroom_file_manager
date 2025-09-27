@@ -339,18 +339,43 @@ class DirectoryScanner:
 
 
 class FileMover:
-    """文件移动器，处理文件在源目录和目标目录之间的移动"""
+    """文件移动器和复制器，只处理文件，不处理文件夹"""
 
     def __init__(self):
         self.dry_run = False  # 是否为模拟运行
 
     def move_files(self, source_path: str, target_path: str, items: List[str]) -> Dict[str, Any]:
         """
-        移动文件或目录
+        移动文件，保持原始目录结构（只处理文件，不处理文件夹）
         Args:
             source_path: 源目录路径
             target_path: 目标目录路径
-            items: 要移动的文件/目录名称列表
+            items: 要移动的文件路径列表
+        Returns:
+            操作结果字典
+        """
+        return self._transfer_files(source_path, target_path, items, operation="move")
+
+    def copy_files(self, source_path: str, target_path: str, items: List[str]) -> Dict[str, Any]:
+        """
+        复制文件，保持原始目录结构（只处理文件，不处理文件夹）
+        Args:
+            source_path: 源目录路径
+            target_path: 目标目录路径
+            items: 要复制的文件路径列表
+        Returns:
+            操作结果字典
+        """
+        return self._transfer_files(source_path, target_path, items, operation="copy")
+
+    def _transfer_files(self, source_path: str, target_path: str, items: List[str], operation: str = "move") -> Dict[str, Any]:
+        """
+        通用文件传输方法，只处理文件，不处理文件夹
+        Args:
+            source_path: 源目录路径
+            target_path: 目标目录路径
+            items: 要传输的文件路径列表
+            operation: 操作类型 ("move" 或 "copy")
         Returns:
             操作结果字典
         """
@@ -361,32 +386,85 @@ class FileMover:
         }
 
         for item in items:
+            # 构建源文件路径
             source_item = os.path.join(source_path, item)
-            target_item = os.path.join(target_path, item)
 
             try:
                 if os.path.exists(source_item):
+                    # 只处理文件，不处理文件夹
+                    if os.path.isdir(source_item):
+                        results['failed'].append(f"Skipped directory: {item}")
+                        continue
+
+                    # 计算相对路径（用于保持目录结构）
+                    relative_path = self._get_relative_path(source_path, item)
+
+                    # 构建目标文件路径
+                    target_item = os.path.join(target_path, relative_path)
+
                     if self.dry_run:
-                        results['success'].append(f"Would move: {source_item} -> {target_item}")
+                        if operation == "move":
+                            results['success'].append(f"Would move: {source_item} -> {target_item}")
+                        else:
+                            results['success'].append(f"Would copy: {source_item} -> {target_item}")
                     else:
                         # 确保目标目录存在
                         os.makedirs(os.path.dirname(target_item), exist_ok=True)
 
-                        if os.path.isdir(source_item):
+                        if operation == "move":
                             shutil.move(source_item, target_item)
-                        else:
-                            shutil.move(source_item, target_item)
-
-                        results['success'].append(f"Moved: {item}")
+                            results['success'].append(f"Moved: {item}")
+                        else:  # copy
+                            shutil.copy2(source_item, target_item)
+                            results['success'].append(f"Copied: {item}")
 
                 else:
                     results['failed'].append(f"Source not found: {item}")
 
             except Exception as e:
-                error_msg = f"Failed to move {item}: {str(e)}"
+                error_msg = f"Failed to {operation} {item}: {str(e)}"
                 results['errors'].append(error_msg)
 
         return results
+
+    def _get_relative_path(self, base_path: str, item_path: str) -> str:
+        """
+        计算相对于base_path的相对路径
+        Args:
+            base_path: 基准路径
+            item_path: 项目路径
+        Returns:
+            相对路径
+        """
+        try:
+            # 将路径转换为绝对路径进行比较
+            base_abs = os.path.abspath(base_path)
+            item_abs = os.path.abspath(item_path)
+
+            # 计算相对路径
+            relative = os.path.relpath(item_abs, base_abs)
+            return relative
+        except Exception:
+            # 如果计算相对路径失败，返回原始路径
+            return item_path
+
+    def preview_transfer(self, source_path: str, target_path: str, items: List[str], operation: str = "move") -> Dict[str, Any]:
+        """
+        预览传输操作
+        Args:
+            source_path: 源目录路径
+            target_path: 目标目录路径
+            items: 要传输的文件/目录名称列表
+            operation: 操作类型 ("move" 或 "copy")
+        Returns:
+            预览结果字典
+        """
+        old_dry_run = self.dry_run
+        self.dry_run = True
+        try:
+            return self._transfer_files(source_path, target_path, items, operation)
+        finally:
+            self.dry_run = old_dry_run
 
     def preview_move(self, source_path: str, target_path: str, items: List[str]) -> Dict[str, Any]:
         """

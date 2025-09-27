@@ -105,6 +105,41 @@ class MainWindow(QMainWindow):
         # 设置展开状态
         tree_view.expandAll()
 
+        # 连接checkbox状态变化信号
+        model.itemChanged.connect(self._on_item_changed)
+
+    def _on_item_changed(self, item: QStandardItem):
+        """处理模型项目变化，特别是checkbox状态变化"""
+        # 只处理checkbox列（第3列）的变化
+        if item.column() != 3:
+            return
+
+        # 获取文件信息
+        file_info = item.data(Qt.UserRole)
+        if not file_info:
+            return
+        # 获取新的checkbox状态
+        new_state = item.checkState()
+
+        # 应用级联选择逻辑
+        self._apply_cascade_selection(item, new_state)
+
+    def _apply_cascade_selection(self, item: QStandardItem, state: Qt.CheckState):
+        """应用级联选择逻辑到项目及其子项"""
+        model = item.model()
+        # 设置当前项目的状态
+        item.setCheckState(state)
+        row_item = item.data(Qt.UserRole + 1)
+
+        # 获取文件信息来判断是否有子项
+        if row_item.rowCount() > 0:
+            # 如果当前项目有子项，则递归设置所有子项的checkstate
+            parent_index = model.indexFromItem(row_item)
+            for row in range(row_item.rowCount()):
+                checkbox_item = model.itemFromIndex(model.index(row, 3, parent_index))
+                if checkbox_item and checkbox_item.isCheckable():
+                    checkbox_item.setCheckState(state)
+
     def _on_mount_button_clicked(self):
         """挂载按钮点击处理"""
         if not self.device_manager.is_mounted:
@@ -133,6 +168,7 @@ class MainWindow(QMainWindow):
                 self._refresh_trees()
             else:
                 QMessageBox.warning(self, "卸载失败", "无法卸载移动设备。")
+        print(self.device_manager.mount_point, os.path.isdir(self.device_manager.mount_point))
 
     def _on_browse_button_clicked(self):
         """浏览按钮点击处理"""
@@ -177,9 +213,9 @@ class MainWindow(QMainWindow):
 
         for item in selected_items:
             if item.path in all_source_paths:
-                source_items.append(item.name)
+                source_items.append(item.path)
             elif item.path in all_target_paths:
-                target_items.append(item.name)
+                target_items.append(item.path)
 
         if not source_items and not target_items:
             QMessageBox.information(self, "无项目", "没有找到有效的移动项目。")
@@ -194,19 +230,21 @@ class MainWindow(QMainWindow):
 
         if source_items:
             source_path = self.directory_scanner.source_path
-            target_path = self.directory_scanner.target_path
-            preview_text += f"从源设备移动到本地：\n"
+            preview_text += "从源设备移动到本地：\n"
             for item in source_items:
-                preview_text += f"  {item}\n"
+                # 显示相对路径，相对于源路径
+                rel_path = os.path.relpath(item, source_path)
+                preview_text += f"  {rel_path}\n"
 
         if target_items:
             if source_items:
                 preview_text += "\n"
             source_path = self.directory_scanner.target_path
-            target_path = self.directory_scanner.source_path
-            preview_text += f"从本地移动到源设备：\n"
+            preview_text += "从本地移动到源设备：\n"
             for item in target_items:
-                preview_text += f"  {item}\n"
+                # 显示相对路径，相对于源路径
+                rel_path = os.path.relpath(item, source_path)
+                preview_text += f"  {rel_path}\n"
 
         dialog.set_preview_text(preview_text)
 
@@ -257,7 +295,7 @@ class MainWindow(QMainWindow):
 
         # 创建根节点（一行包含多个列）
         root_items = self._create_standard_item_row(root_info)
-        model.appendRow(root_items)
+        model.invisibleRootItem().appendRow(root_items)
 
         # 递归添加子项
         self._populate_model(model, root_items[0], root_info)
@@ -278,7 +316,7 @@ class MainWindow(QMainWindow):
         checkbox_item = QStandardItem()
         checkbox_item.setCheckable(True)
         checkbox_item.setData(file_info, Qt.UserRole)  # 存储文件信息
-
+        checkbox_item.setData(name_item, Qt.UserRole + 1)
         # 设置字体
         font = QFont()
         if file_info.is_directory:
@@ -298,7 +336,6 @@ class MainWindow(QMainWindow):
             # 递归处理子目录
             if child_info.is_directory and child_info.children:
                 self._populate_model(model, child_items[0], child_info)
-
 
 
     def _update_mount_button_state(self):
@@ -424,6 +461,36 @@ class MainWindow(QMainWindow):
         except Exception as e:
             QMessageBox.critical(self, "移动失败", f"执行移动时发生错误：{str(e)}")
 
+    def _execute_copy(self, source_items: List[str], target_items: List[str]):
+        """执行复制操作"""
+        try:
+            results = {'success': [], 'failed': [], 'errors': []}
+
+            # 复制源设备项目到本地
+            if source_items:
+                source_path = self.directory_scanner.source_path
+                target_path = self.directory_scanner.target_path
+                result = self.file_mover.copy_files(source_path, target_path, source_items)
+                results['success'].extend(result['success'])
+                results['failed'].extend(result['failed'])
+                results['errors'].extend(result['errors'])
+
+            # 复制本地项目到源设备
+            if target_items:
+                source_path = self.directory_scanner.target_path
+                target_path = self.directory_scanner.source_path
+                result = self.file_mover.copy_files(source_path, target_path, target_items)
+                results['success'].extend(result['success'])
+                results['failed'].extend(result['failed'])
+                results['errors'].extend(result['errors'])
+
+            # 显示结果
+            self._show_copy_results(results)
+            self._refresh_trees()
+
+        except Exception as e:
+            QMessageBox.critical(self, "复制失败", f"执行复制时发生错误：{str(e)}")
+
     def _show_move_results(self, results: Dict[str, Any]):
         """显示移动结果"""
         message = "移动操作完成：\n\n"
@@ -433,9 +500,11 @@ class MainWindow(QMainWindow):
 
         if results['failed']:
             message += f"失败: {len(results['failed'])} 项\n"
+            message += "\n".join(results['failed'])
 
         if results['errors']:
             message += f"错误: {len(results['errors'])} 项\n"
+            message += "\n".join(results['errors'])
 
         if not results['success'] and not results['failed'] and not results['errors']:
             message += "没有项目被移动。\n"
