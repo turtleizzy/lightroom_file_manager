@@ -38,39 +38,46 @@ def main():
     print("开始运行文件管理器测试套件...")
     print("=" * 60)
 
-    # 导入所有测试模块并运行主要测试函数
-    test_modules = [
-        ("应用基础功能", "tests.test_app", "test_imports"),
-        ("文件系统功能", "tests.test_app", "test_filesystem"),
-        ("UI创建", "tests.test_app", "test_ui_creation"),
-        ("格式化大小", "tests.test_format_size", "test_format_size"),
-        ("TreeView列显示", "tests.test_tree_columns", "test_tree_columns"),
-    ]
+    # 创建一个QApplication实例供所有测试使用
+    from PySide6.QtWidgets import QApplication
+    app = QApplication([])
 
-    passed_tests = 0
-    total_tests = 0
+    try:
+        # 导入所有测试模块并运行主要测试函数
+        test_modules = [
+            ("应用基础功能", "tests.test_app", "test_imports"),
+            ("文件系统功能", "tests.test_app", "test_filesystem"),
+            ("UI创建", "tests.test_app", "test_ui_creation"),
+            ("格式化大小", "tests.test_format_size", "test_format_size"),
+            ("TreeView列显示", "tests.test_tree_columns", "test_tree_columns"),
+        ]
 
-    for module_name, module_path, test_func_name in test_modules:
-        try:
-            module = __import__(module_path, fromlist=[test_func_name])
-            test_function = getattr(module, test_func_name)
-            total_tests += 1
-            if run_test(f"{module_name}", test_function):
-                passed_tests += 1
-        except ImportError as e:
-            print(f"✗ 无法导入模块 {module_path}: {e}")
-        except Exception as e:
-            print(f"✗ 运行模块 {module_path} 时出错: {e}")
+        passed_tests = 0
+        total_tests = 0
 
-    print("\n" + "=" * 60)
-    print(f"测试结果: {passed_tests}/{total_tests} 项通过")
+        for module_name, module_path, test_func_name in test_modules:
+            try:
+                module = __import__(module_path, fromlist=[test_func_name])
+                test_function = getattr(module, test_func_name)
+                total_tests += 1
+                if run_test(f"{module_name}", test_function):
+                    passed_tests += 1
+            except ImportError as e:
+                print(f"✗ 无法导入模块 {module_path}: {e}")
+            except Exception as e:
+                print(f"✗ 运行模块 {module_path} 时出错: {e}")
 
-    if passed_tests == total_tests:
-        print("🎉 所有测试通过！")
-        return 0
-    else:
-        print("❌ 部分测试失败！")
-        return 1
+        print("\n" + "=" * 60)
+        print(f"测试结果: {passed_tests}/{total_tests} 项通过")
+
+        if passed_tests == total_tests:
+            print("🎉 所有测试通过！")
+            return 0
+        else:
+            print("❌ 部分测试失败！")
+            return 1
+    finally:
+        app.quit()
 
 if __name__ == "__main__":
     sys.exit(main())

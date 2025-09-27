@@ -250,7 +250,7 @@ class MainWindow(QMainWindow):
 
     def _update_model(self, model: QStandardItemModel, root_info: Optional[FileInfo]):
         """更新模型数据"""
-        model.clear()
+        model.removeRows(0, model.rowCount())
 
         if not root_info:
             return

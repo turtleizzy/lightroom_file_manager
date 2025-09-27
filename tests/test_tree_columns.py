@@ -21,8 +21,7 @@ def test_tree_columns():
     # 设置环境变量以支持无头模式
     os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 
-    app = QApplication([])
-
+    # QApplication已在run_tests.py中创建
     try:
         window = MainWindow()
 
@@ -55,8 +54,6 @@ def test_tree_columns():
         import traceback
         traceback.print_exc()
         return False
-    finally:
-        app.quit()
 
 if __name__ == "__main__":
     if test_tree_columns():

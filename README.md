@@ -205,6 +205,40 @@ python src/main.py
 - **MVC架构**: 清晰的代码结构
 - **类型注解**: 完整的类型提示
 
+## 测试
+
+项目包含完整的测试套件，用于验证所有功能是否正常工作。
+
+### 运行所有测试
+
+```bash
+uv run python run_tests.py
+```
+
+### 运行单个测试
+
+```bash
+# 基础功能测试
+uv run python tests/test_app.py
+
+# 格式化大小测试
+uv run python tests/test_format_size.py
+
+# TreeView列显示测试
+uv run python tests/test_tree_columns.py
+```
+
+### 测试覆盖的功能
+
+- ✅ 模块导入测试
+- ✅ 文件系统扫描功能
+- ✅ UI创建和显示
+- ✅ 文件大小格式化
+- ✅ TreeView列标题显示
+- ✅ UID目录结构检测
+- ✅ 设备挂载验证
+- ✅ 错误处理
+
 ## 许可证
 
 本项目为开源项目，详见LICENSE文件。

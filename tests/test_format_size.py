@@ -20,8 +20,7 @@ def test_format_size():
     """测试_format_size方法"""
     print("测试_format_size方法...")
 
-    app = QApplication([])
-
+    # QApplication已在run_tests.py中创建
     try:
         window = MainWindow()
 
@@ -56,8 +55,6 @@ def test_format_size():
         import traceback
         traceback.print_exc()
         return False
-    finally:
-        app.quit()
 
 if __name__ == "__main__":
     if test_format_size():

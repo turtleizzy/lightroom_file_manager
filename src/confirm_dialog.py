@@ -5,7 +5,7 @@
 from PySide6.QtWidgets import QDialog, QTextEdit, QPushButton, QVBoxLayout, QHBoxLayout, QLabel
 from PySide6.QtCore import Qt
 
-from .ui_confirm_dialog import Ui_ConfirmDialog
+from ui_confirm_dialog import Ui_ConfirmDialog
 
 
 class ConfirmDialog(QDialog):

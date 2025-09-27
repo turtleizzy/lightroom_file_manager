@@ -47,19 +47,17 @@ def test_filesystem():
 def test_ui_creation():
     """测试UI创建"""
     try:
-        from PySide6.QtWidgets import QApplication
         from src.main_window import MainWindow
 
         # 设置环境变量以支持无头模式
         os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 
-        app = QApplication([])
+        # QApplication已在run_tests.py中创建
         window = MainWindow()
 
         # 检查窗口是否创建成功
         if hasattr(window, 'ui'):
             print("✓ 主窗口创建成功")
-            app.quit()
             return True
         else:
             print("✗ 主窗口创建失败")
