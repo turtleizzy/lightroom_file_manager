@@ -1,0 +1,35 @@
+{
+    "app_dir": "AppDir",
+    "app_name": "file-manager",
+    "app_version": "1.0.0",
+    "app_description": "GUI file manager for syncing data between mobile devices and local storage",
+    "app_vendor": "File Manager Project",
+    "app_copyright": "Copyright (C) 2025 File Manager Project",
+    "app_categories": ["Utility", "FileManager"],
+    "app_keywords": ["file", "manager", "sync", "mobile"],
+    "python_version": "3.11",
+    "python_packages": [
+        "PySide6>=6.9.2",
+        "qdarkstyle>=3.2.3"
+    ],
+    "include_files": [
+        "src"
+    ],
+    "exclude_patterns": [
+        "*.pyc",
+        "__pycache__",
+        "*.pyo",
+        "*.pyd",
+        ".git",
+        ".gitignore",
+        "*.md",
+        "tests",
+        "build",
+        "dist"
+    ],
+    "linuxdeployqt_options": [
+        "--appimage"
+    ],
+    "desktop_file": "AppDir/file-manager.desktop",
+    "icon_file": "AppDir/file-manager.svg"
+}

@@ -8,3 +8,7 @@ wheels/
 
 # Virtual environments
 .venv
+
+AppDir
+build_env
+*.AppImage
