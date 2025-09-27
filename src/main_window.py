@@ -158,6 +158,9 @@ class MainWindow(QMainWindow):
         # 连接checkbox状态变化信号
         model.itemChanged.connect(self._on_item_changed)
 
+        # 连接TreeView点击信号
+        tree_view.clicked.connect(self._on_tree_item_clicked)
+
     def _on_item_changed(self, item: QStandardItem):
         """处理模型项目变化，特别是checkbox状态变化"""
         # 只处理checkbox列（第3列）的变化
@@ -579,3 +582,41 @@ class MainWindow(QMainWindow):
     def _show_status_message(self, message: str, timeout: int = 0):
         """显示状态栏消息"""
         self.statusBar().showMessage(message, timeout)
+
+    def _on_tree_item_clicked(self, index: QModelIndex):
+        """处理TreeView项目点击事件"""
+        # 获取点击的模型（代理模型）
+        proxy_model = index.model()
+        if not proxy_model:
+            return
+
+        # 获取源模型中的索引和项目
+        source_index = proxy_model.mapToSource(index)
+
+        # 从代理模型获取数据，而不是直接获取item
+        # 获取点击的列
+        column = index.column()
+
+        if column == 0:  # 第一列（名称列）
+            # 获取对应的TreeView（通过sender()）
+            tree_view = self.sender()
+            if tree_view:
+                # 展开或收起项目
+                if tree_view.isExpanded(index):
+                    tree_view.collapse(index)
+                else:
+                    tree_view.expand(index)
+
+        elif column == 3:  # 第三列（选择列）
+            # 获取源模型来访问item（因为checkbox状态需要通过item设置）
+
+            source_model = proxy_model.sourceModel()
+            if source_model:
+                source_item = source_model.itemFromIndex(source_index)
+                if source_item and source_item.isCheckable():
+                    current_state = source_item.checkState()
+                    new_state = Qt.Unchecked if current_state == Qt.Checked else Qt.Checked
+                    source_item.setCheckState(new_state)
+
+                    # 应用级联选择逻辑
+                    self._apply_cascade_selection(source_item, new_state)

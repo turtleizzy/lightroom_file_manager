@@ -68,12 +68,14 @@ QTreeView {
     color: #ffffff;
     border: 1px solid #555555;
     border-radius: 6px;
-    font-size: 11px;
+    font-size: 14px;
+    min-height: 24px;
 }
 
 QTreeView::item {
-    padding: 4px;
+    padding: 8px;
     border-bottom: 1px solid #3a3a3a;
+    min-height: 24px;
 }
 
 QTreeView::item:selected {
@@ -111,6 +113,42 @@ QTreeView::branch:open:has-children:!has-siblings,
 QTreeView::branch:open:has-children:has-siblings {
     border-image: none;
     image: none;
+}
+
+/* 滚动条样式 - 增大尺寸以提高触摸屏可用性 */
+QTreeView QScrollBar {
+    width: 24px;
+    background: #2b2b2b;
+    border: none;
+    border-radius: 12px;
+    margin: 0px;
+}
+
+QTreeView QScrollBar::handle {
+    background: #555555;
+    border: none;
+    border-radius: 12px;
+    min-height: 40px;
+    min-width: 24px;
+}
+
+QTreeView QScrollBar::handle:hover {
+    background: #666666;
+}
+
+QTreeView QScrollBar::handle:pressed {
+    background: #777777;
+}
+
+QTreeView QScrollBar::add-line, QTreeView QScrollBar::sub-line {
+    height: 0px;
+    width: 0px;
+    background: none;
+    border: none;
+}
+
+QTreeView QScrollBar::add-page, QTreeView QScrollBar::sub-page {
+    background: none;
 }
 
 QCheckBox {
