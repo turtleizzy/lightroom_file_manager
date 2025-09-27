@@ -16,7 +16,7 @@ from PySide6.QtCore import Qt, QTimer, Signal, QObject, QSortFilterProxyModel, Q
 from PySide6.QtGui import QFont, QIcon, QStandardItemModel, QStandardItem
 
 from ui_main_window import Ui_MainWindow
-from filesystem import DeviceManager, DirectoryScanner, FileMover, FileInfo
+from filesystem import DeviceManager, DirectoryScanner, FileMover, FileInfo, AsyncFileWorker
 
 
 class MainWindow(QMainWindow):
@@ -31,6 +31,10 @@ class MainWindow(QMainWindow):
         self.device_manager = DeviceManager()
         self.directory_scanner = DirectoryScanner()
         self.file_mover = FileMover()
+        self.async_worker = AsyncFileWorker()
+
+        # 初始化进度对话框
+        self._init_progress_dialog()
 
         # 初始化模型
         self.source_model = QStandardItemModel()
@@ -45,11 +49,57 @@ class MainWindow(QMainWindow):
         # 连接信号
         self._connect_signals()
 
+        # 连接异步工作器信号
+        self._connect_async_signals()
+
         # 设置界面
         self._setup_ui()
 
+    def _init_progress_dialog(self):
+        """初始化进度对话框"""
+        from PySide6.QtWidgets import QProgressDialog
+        self.progress_dialog = QProgressDialog("准备中...", "取消", 0, 100, self)
+        self.progress_dialog.setWindowTitle("文件操作进度")
+        self.progress_dialog.setWindowModality(Qt.WindowModal)
+        self.progress_dialog.setAutoReset(True)
+        self.progress_dialog.setAutoClose(True)
+
+    def _connect_async_signals(self):
+        """连接异步工作器信号"""
+        self.async_worker.finished.connect(self._on_async_finished)
+        self.async_worker.error.connect(self._on_async_error)
+        self.async_worker.progress_updated.connect(self._on_progress_updated)
+
         # 启动时检查设备状态
         self._update_mount_button_state()
+
+    def _on_async_finished(self, results: Dict[str, Any]):
+        """异步操作完成处理"""
+        # 隐藏进度对话框
+        self.progress_dialog.hide()
+
+        # 显示结果 - 由于现在是单线程执行，始终显示移动结果
+        self._show_move_results(results)
+        self._refresh_trees()
+
+    def _on_async_error(self, error_msg: str):
+        """异步操作错误处理"""
+        # 隐藏进度对话框
+        self.progress_dialog.hide()
+
+        QMessageBox.critical(self, "操作失败", f"文件操作时发生错误：{error_msg}")
+
+    def _on_progress_updated(self, current: int, total: int, current_file: str):
+        """进度更新处理"""
+        self.progress_dialog.setValue(current)
+        if current_file:
+            # 只显示文件名，不显示完整路径
+            file_name = os.path.basename(current_file)
+            self.progress_dialog.setLabelText(f"正在处理: {file_name}")
+
+    def _on_progress_canceled(self):
+        """进度对话框取消按钮被点击"""
+        self.async_worker.stop()
 
     def _connect_signals(self):
         """连接所有信号和槽"""
@@ -432,63 +482,65 @@ class MainWindow(QMainWindow):
 
 
     def _execute_move(self, source_items: List[str], target_items: List[str]):
-        """执行移动操作"""
+        """执行异步移动操作"""
         try:
-            results = {'success': [], 'failed': [], 'errors': []}
+            # 合并所有要移动的项目
+            all_items = source_items + target_items
+            if not all_items:
+                return
 
-            # 移动源设备项目到本地
-            if source_items:
-                source_path = self.directory_scanner.source_path
-                target_path = self.directory_scanner.target_path
-                result = self.file_mover.move_files(source_path, target_path, source_items)
-                results['success'].extend(result['success'])
-                results['failed'].extend(result['failed'])
-                results['errors'].extend(result['errors'])
+            # 显示进度对话框
+            self.progress_dialog.setLabelText("正在移动文件...")
+            self.progress_dialog.setRange(0, len(all_items))
+            self.progress_dialog.setValue(0)
+            self.progress_dialog.show()
 
-            # 移动本地项目到源设备
-            if target_items:
-                source_path = self.directory_scanner.target_path
-                target_path = self.directory_scanner.source_path
-                result = self.file_mover.move_files(source_path, target_path, target_items)
-                results['success'].extend(result['success'])
-                results['failed'].extend(result['failed'])
-                results['errors'].extend(result['errors'])
+            # 连接取消按钮
+            self.progress_dialog.canceled.connect(self._on_progress_canceled)
 
-            # 显示结果
-            self._show_move_results(results)
-            self._refresh_trees()
+            # 执行异步移动操作 - 合并所有操作到一个线程中
+            combined_items = source_items + target_items
+            self.async_worker.set_operation(
+                self.directory_scanner.source_path,
+                self.directory_scanner.target_path,
+                combined_items,
+                "move_combined"
+            )
+            self.async_worker.start()
 
         except Exception as e:
+            self.progress_dialog.hide()
             QMessageBox.critical(self, "移动失败", f"执行移动时发生错误：{str(e)}")
 
     def _execute_copy(self, source_items: List[str], target_items: List[str]):
-        """执行复制操作"""
+        """执行异步复制操作"""
         try:
-            results = {'success': [], 'failed': [], 'errors': []}
+            # 合并所有要复制的项目
+            all_items = source_items + target_items
+            if not all_items:
+                return
 
-            # 复制源设备项目到本地
-            if source_items:
-                source_path = self.directory_scanner.source_path
-                target_path = self.directory_scanner.target_path
-                result = self.file_mover.copy_files(source_path, target_path, source_items)
-                results['success'].extend(result['success'])
-                results['failed'].extend(result['failed'])
-                results['errors'].extend(result['errors'])
+            # 显示进度对话框
+            self.progress_dialog.setLabelText("正在复制文件...")
+            self.progress_dialog.setRange(0, len(all_items))
+            self.progress_dialog.setValue(0)
+            self.progress_dialog.show()
 
-            # 复制本地项目到源设备
-            if target_items:
-                source_path = self.directory_scanner.target_path
-                target_path = self.directory_scanner.source_path
-                result = self.file_mover.copy_files(source_path, target_path, target_items)
-                results['success'].extend(result['success'])
-                results['failed'].extend(result['failed'])
-                results['errors'].extend(result['errors'])
+            # 连接取消按钮
+            self.progress_dialog.canceled.connect(self._on_progress_canceled)
 
-            # 显示结果
-            self._show_copy_results(results)
-            self._refresh_trees()
+            # 执行异步复制操作 - 合并所有操作到一个线程中
+            combined_items = source_items + target_items
+            self.async_worker.set_operation(
+                self.directory_scanner.source_path,
+                self.directory_scanner.target_path,
+                combined_items,
+                "copy_combined"
+            )
+            self.async_worker.start()
 
         except Exception as e:
+            self.progress_dialog.hide()
             QMessageBox.critical(self, "复制失败", f"执行复制时发生错误：{str(e)}")
 
     def _show_move_results(self, results: Dict[str, Any]):

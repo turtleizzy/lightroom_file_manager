@@ -12,6 +12,12 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any, Union
 from dataclasses import dataclass, field
 
+try:
+    from PySide6.QtCore import QThread, Signal
+except ImportError:
+    # 兼容性处理
+    from PyQt5.QtCore import QThread, pyqtSignal as Signal
+
 
 @dataclass
 class FileInfo:
@@ -344,31 +350,33 @@ class FileMover:
     def __init__(self):
         self.dry_run = False  # 是否为模拟运行
 
-    def move_files(self, source_path: str, target_path: str, items: List[str]) -> Dict[str, Any]:
+    def move_files(self, source_path: str, target_path: str, items: List[str], progress_callback=None) -> Dict[str, Any]:
         """
         移动文件，保持原始目录结构（只处理文件，不处理文件夹）
         Args:
             source_path: 源目录路径
             target_path: 目标目录路径
             items: 要移动的文件路径列表
+            progress_callback: 进度回调函数
         Returns:
             操作结果字典
         """
-        return self._transfer_files(source_path, target_path, items, operation="move")
+        return self._transfer_files(source_path, target_path, items, operation="move", progress_callback=progress_callback)
 
-    def copy_files(self, source_path: str, target_path: str, items: List[str]) -> Dict[str, Any]:
+    def copy_files(self, source_path: str, target_path: str, items: List[str], progress_callback=None) -> Dict[str, Any]:
         """
         复制文件，保持原始目录结构（只处理文件，不处理文件夹）
         Args:
             source_path: 源目录路径
             target_path: 目标目录路径
             items: 要复制的文件路径列表
+            progress_callback: 进度回调函数
         Returns:
             操作结果字典
         """
-        return self._transfer_files(source_path, target_path, items, operation="copy")
+        return self._transfer_files(source_path, target_path, items, operation="copy", progress_callback=progress_callback)
 
-    def _transfer_files(self, source_path: str, target_path: str, items: List[str], operation: str = "move") -> Dict[str, Any]:
+    def _transfer_files(self, source_path: str, target_path: str, items: List[str], operation: str = "move", progress_callback=None) -> Dict[str, Any]:
         """
         通用文件传输方法，只处理文件，不处理文件夹
         Args:
@@ -376,6 +384,7 @@ class FileMover:
             target_path: 目标目录路径
             items: 要传输的文件路径列表
             operation: 操作类型 ("move" 或 "copy")
+            progress_callback: 进度回调函数 (current, total, current_file)
         Returns:
             操作结果字典
         """
@@ -385,7 +394,8 @@ class FileMover:
             'errors': []
         }
 
-        for item in items:
+        total_items = len(items)
+        for i, item in enumerate(items):
             # 构建源文件路径
             source_item = os.path.join(source_path, item)
 
@@ -394,6 +404,8 @@ class FileMover:
                     # 只处理文件，不处理文件夹
                     if os.path.isdir(source_item):
                         results['failed'].append(f"Skipped directory: {item}")
+                        if progress_callback:
+                            progress_callback(i + 1, total_items, item)
                         continue
 
                     # 计算相对路径（用于保持目录结构）
@@ -421,9 +433,17 @@ class FileMover:
                 else:
                     results['failed'].append(f"Source not found: {item}")
 
+                # 发送进度更新
+                if progress_callback:
+                    progress_callback(i + 1, total_items, item)
+
             except Exception as e:
                 error_msg = f"Failed to {operation} {item}: {str(e)}"
                 results['errors'].append(error_msg)
+
+                # 发送进度更新
+                if progress_callback:
+                    progress_callback(i + 1, total_items, item)
 
         return results
 
@@ -482,3 +502,109 @@ class FileMover:
             return self.move_files(source_path, target_path, items)
         finally:
             self.dry_run = old_dry_run
+
+
+class AsyncFileWorker(QThread):
+    """异步文件操作工作线程"""
+
+    # 进度信号：(当前进度, 总进度, 当前文件名)
+    progress_updated = Signal(int, int, str)
+    # 完成信号：(结果字典)
+    finished = Signal(dict)
+    # 错误信号：(错误信息)
+    error = Signal(str)
+
+    def __init__(self):
+        super().__init__()
+        self.file_mover = FileMover()
+        self.source_path = ""
+        self.target_path = ""
+        self.items = []
+        self.operation = "move"  # "move" 或 "copy"
+        self._is_stopped = False
+
+    def set_operation(self, source_path: str, target_path: str, items: List[str], operation: str):
+        """设置操作参数"""
+        self.source_path = source_path
+        self.target_path = target_path
+        self.items = items
+        self.operation = operation
+
+    def stop(self):
+        """停止操作"""
+        self._is_stopped = True
+
+    def run(self):
+        """执行异步操作"""
+        try:
+            self._is_stopped = False
+
+            # 进度回调函数
+            def progress_callback(current, total, current_file):
+                if self._is_stopped:
+                    return
+                self.progress_updated.emit(current, total, current_file)
+
+            results = {'success': [], 'failed': [], 'errors': []}
+
+            # 执行文件操作
+            if self.operation == "move":
+                result = self.file_mover.move_files(self.source_path, self.target_path, self.items, progress_callback)
+                results['success'].extend(result['success'])
+                results['failed'].extend(result['failed'])
+                results['errors'].extend(result['errors'])
+            elif self.operation == "copy":
+                result = self.file_mover.copy_files(self.source_path, self.target_path, self.items, progress_callback)
+                results['success'].extend(result['success'])
+                results['failed'].extend(result['failed'])
+                results['errors'].extend(result['errors'])
+            elif self.operation == "move_combined":
+                # 处理从两个方向的移动操作
+                if self.items:
+                    # 前半部分是从源到目标
+                    source_items = self.items[:len(self.items)//2]
+                    target_items = self.items[len(self.items)//2:]
+
+                    # 移动源设备项目到本地
+                    if source_items:
+                        result = self.file_mover.move_files(self.source_path, self.target_path, source_items, progress_callback)
+                        results['success'].extend(result['success'])
+                        results['failed'].extend(result['failed'])
+                        results['errors'].extend(result['errors'])
+
+                    # 移动本地项目到源设备
+                    if target_items:
+                        result = self.file_mover.move_files(self.target_path, self.source_path, target_items, progress_callback)
+                        results['success'].extend(result['success'])
+                        results['failed'].extend(result['failed'])
+                        results['errors'].extend(result['errors'])
+            elif self.operation == "copy_combined":
+                # 处理从两个方向的复制操作
+                if self.items:
+                    # 前半部分是从源到目标
+                    source_items = self.items[:len(self.items)//2]
+                    target_items = self.items[len(self.items)//2:]
+
+                    # 复制源设备项目到本地
+                    if source_items:
+                        result = self.file_mover.copy_files(self.source_path, self.target_path, source_items, progress_callback)
+                        results['success'].extend(result['success'])
+                        results['failed'].extend(result['failed'])
+                        results['errors'].extend(result['errors'])
+
+                    # 复制本地项目到源设备
+                    if target_items:
+                        result = self.file_mover.copy_files(self.target_path, self.source_path, target_items, progress_callback)
+                        results['success'].extend(result['success'])
+                        results['failed'].extend(result['failed'])
+                        results['errors'].extend(result['errors'])
+
+            # 检查是否被停止
+            if self._is_stopped:
+                return
+
+            # 发送完成信号
+            self.finished.emit(results)
+
+        except Exception as e:
+            self.error.emit(str(e))
