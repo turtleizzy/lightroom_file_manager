@@ -10,9 +10,9 @@ from pathlib import Path
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QTreeView,
     QTreeWidgetItem, QHeaderView, QCheckBox, QLineEdit, QPushButton,
-    QFileDialog, QMessageBox, QGroupBox, QLabel, QSplitter
+    QFileDialog, QMessageBox, QGroupBox, QLabel, QSplitter, QAbstractItemView
 )
-from PySide6.QtCore import Qt, QTimer, Signal, QObject, QSortFilterProxyModel, QModelIndex
+from PySide6.QtCore import Qt, QTimer, Signal, QObject, QSortFilterProxyModel, QModelIndex, QRect
 from PySide6.QtGui import QFont, QIcon, QStandardItemModel, QStandardItem
 
 from ui_main_window import Ui_MainWindow
@@ -45,6 +45,11 @@ class MainWindow(QMainWindow):
         # 初始化状态
         self.source_tree_root: Optional[FileInfo] = None
         self.target_tree_root: Optional[FileInfo] = None
+
+        # 拖拽滚动相关状态
+        self._drag_start_pos = None
+        self._is_drag_scrolling = False
+        self._drag_scroll_threshold = 10  # 拖拽阈值，超过这个距离才认为是拖拽
 
         # 连接信号
         self._connect_signals()
@@ -152,6 +157,17 @@ class MainWindow(QMainWindow):
         tree_view.header().setSectionResizeMode(3, QHeaderView.Fixed)
         tree_view.setColumnWidth(3, 50)  # 选择列宽度
 
+        # 设置选择模式，支持多选
+        tree_view.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        tree_view.setSelectionBehavior(QAbstractItemView.SelectRows)
+
+        # 设置滚动策略，优化触摸屏滚动体验
+        tree_view.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        tree_view.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
+
+        # 启用鼠标跟踪以支持拖拽滚动
+        tree_view.setMouseTracking(True)
+
         # 设置展开状态
         tree_view.expandAll()
 
@@ -160,6 +176,9 @@ class MainWindow(QMainWindow):
 
         # 连接TreeView点击信号
         tree_view.clicked.connect(self._on_tree_item_clicked)
+
+        # 安装事件过滤器以支持拖拽滚动
+        tree_view.viewport().installEventFilter(self)
 
     def _on_item_changed(self, item: QStandardItem):
         """处理模型项目变化，特别是checkbox状态变化"""
@@ -620,3 +639,66 @@ class MainWindow(QMainWindow):
 
                     # 应用级联选择逻辑
                     self._apply_cascade_selection(source_item, new_state)
+
+
+    def eventFilter(self, obj, event):
+        """事件过滤器，处理TreeView的鼠标事件"""
+        if not isinstance(obj.parent(), QTreeView):
+            return super().eventFilter(obj, event)
+
+        tree_view = obj.parent()
+
+        if event.type() == event.Type.MouseButtonPress:
+            if event.button() == Qt.LeftButton:
+                # 记录按下位置
+                self._drag_start_pos = event.pos()
+                return False  # 让TreeView正常处理点击事件
+
+        elif event.type() == event.Type.MouseMove:
+            if event.buttons() & Qt.LeftButton and self._drag_start_pos is not None:
+                # 计算移动距离
+                distance = (event.pos() - self._drag_start_pos).manhattanLength()
+                if distance > self._drag_scroll_threshold and not self._is_drag_scrolling:
+                    # 开始拖拽滚动
+                    self._is_drag_scrolling = True
+                    return True  # 拦截事件，开始处理拖拽滚动
+
+                elif self._is_drag_scrolling:
+                    # 处理拖拽滚动
+                    self._handle_drag_scroll(tree_view, event.pos())
+                    return True  # 拦截事件，继续处理拖拽滚动
+
+        elif event.type() == event.Type.MouseButtonRelease:
+            if event.button() == Qt.LeftButton:
+                # 结束拖拽滚动
+                self._drag_start_pos = None
+                self._is_drag_scrolling = False
+                return False  # 让TreeView正常处理释放事件
+
+        return super().eventFilter(obj, event)
+
+    def _handle_drag_scroll(self, tree_view, current_pos):
+        """处理拖拽滚动"""
+        if self._drag_start_pos is None:
+            return
+
+        # 计算移动距离
+        delta = current_pos - self._drag_start_pos
+
+        # 根据移动方向和距离计算滚动量
+        scroll_delta = delta / 2  # 降低灵敏度
+
+        # 获取当前的滚动位置
+        h_scrollbar = tree_view.horizontalScrollBar()
+        v_scrollbar = tree_view.verticalScrollBar()
+
+        # 计算新的滚动位置
+        new_h_value = h_scrollbar.value() - int(scroll_delta.x())
+        new_v_value = v_scrollbar.value() - int(scroll_delta.y())
+
+        # 应用滚动（限制在有效范围内）
+        h_scrollbar.setValue(max(0, min(new_h_value, h_scrollbar.maximum())))
+        v_scrollbar.setValue(max(0, min(new_v_value, v_scrollbar.maximum())))
+
+        # 更新起始位置，为下次移动做准备
+        self._drag_start_pos = current_pos
