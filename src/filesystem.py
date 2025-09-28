@@ -574,7 +574,7 @@ class AsyncFileWorker(QThread):
 
                     # 移动本地项目到源设备
                     if target_items:
-                        result = self.file_mover.move_files(self.target_path, self.source_path, target_items, progress_callback)
+                        result = self.file_mover.copy_files(self.target_path, self.source_path, target_items, progress_callback)
                         results['success'].extend(result['success'])
                         results['failed'].extend(result['failed'])
                         results['errors'].extend(result['errors'])

@@ -522,13 +522,27 @@ class MainWindow(QMainWindow):
             self.progress_dialog.canceled.connect(self._on_progress_canceled)
 
             # 执行异步移动操作 - 合并所有操作到一个线程中
-            combined_items = source_items + target_items
-            self.async_worker.set_operation(
-                self.directory_scanner.source_path,
-                self.directory_scanner.target_path,
-                combined_items,
-                "move_combined"
-            )
+            # combined_items = source_items + target_items
+            # self.async_worker.set_operation(
+            #     self.directory_scanner.source_path,
+            #     self.directory_scanner.target_path,
+            #     combined_items,
+            #     "move_combined"
+            # )
+            if len(source_items) > 0:
+                self.async_worker.set_operation(
+                    self.directory_scanner.source_path,
+                    self.directory_scanner.target_path,
+                    source_items,
+                    "move"
+                )
+            if len(target_items) > 0:
+                self.async_worker.set_operation(
+                    self.directory_scanner.target_path,
+                    self.directory_scanner.source_path,
+                    target_items,
+                    "copy"
+                )
             self.async_worker.start()
 
         except Exception as e:
