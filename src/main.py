@@ -23,9 +23,9 @@ def main():
     app = QApplication(sys.argv)
 
     # 设置应用信息
-    app.setApplicationName("File Manager")
+    app.setApplicationName("Lightroom File Manager")
     app.setApplicationVersion("1.0.0")
-    app.setOrganizationName("File Manager Project")
+    app.setOrganizationName("Lightroom File Manager Project")
 
     # 设置应用图标（如果有的话）
     # app.setWindowIcon(QIcon("resources/icon.png"))

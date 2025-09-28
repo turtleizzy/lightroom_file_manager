@@ -1,10 +1,10 @@
 #!/bin/bash
 
-# Build script for File Manager AppImage
+# Build script for Lightroom File Manager AppImage
 
 set -e  # Exit on any error
 
-echo "=== File Manager AppImage Build Script ==="
+echo "=== Lightroom File Manager AppImage Build Script ==="
 echo
 
 # Clean previous builds
@@ -42,13 +42,13 @@ mkdir -p AppDir/usr/bin
 mkdir -p AppDir/usr/lib
 
 # Copy desktop file
-cp AppDir/file-manager.desktop AppDir/usr/share/applications/
+cp AppDir/lightroom-file-manager.desktop AppDir/usr/share/applications/
 
 # Copy icon
-cp AppDir/file-manager.svg AppDir/usr/share/icons/hicolor/scalable/apps/
+cp AppDir/lightroom-file-manager.svg AppDir/usr/share/icons/hicolor/scalable/apps/
 
 # Create AppImage entry point
-cat > AppDir/usr/bin/file-manager << 'EOF'
+cat > AppDir/usr/bin/lightroom-file-manager << 'EOF'
 #!/usr/bin/env python3
 import sys
 import os
@@ -62,7 +62,7 @@ from src.main import main
 main()
 EOF
 
-chmod +x AppDir/usr/bin/file-manager
+chmod +x AppDir/usr/bin/lightroom-file-manager
 
 # Copy source code to AppDir
 echo "Copying source code..."
@@ -88,14 +88,14 @@ export QT_QPA_PLATFORM_PLUGIN_PATH="${APPDIR}/usr/lib/qt6/plugins/platforms"
 export QT_QPA_PLATFORMTHEME="qt6ct"
 
 # Execute the application
-exec "${APPDIR}/usr/bin/file-manager" "$@"
+exec "${APPDIR}/usr/bin/lightroom-file-manager" "$@"
 EOF
 
 chmod +x AppDir/AppRun
 
 # Build the AppImage using linuxdeployqt
 echo "Building AppImage..."
-./linuxdeployqt.AppImage AppDir/usr/share/applications/file-manager.desktop -appimage -qmake=$(which qmake6)
+./linuxdeployqt.AppImage AppDir/usr/share/applications/lightroom-file-manager.desktop -appimage -qmake=$(which qmake6)
 
 # Cleanup
 echo "Cleaning up..."
@@ -108,5 +108,5 @@ echo "=== AppImage Build Complete ==="
 echo "Your AppImage should be available as: $(ls -1 *.AppImage 2>/dev/null | head -1)"
 echo
 echo "To run the AppImage:"
-echo "  chmod +x file-manager*.AppImage"
-echo "  ./file-manager*.AppImage"
+echo "  chmod +x lightroom-file-manager*.AppImage"
+echo "  ./lightroom-file-manager*.AppImage"

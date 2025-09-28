@@ -1,5 +1,5 @@
 def main():
-    print("Hello from file-manager!")
+    print("Hello from lightroom-file-manager!")
 
 
 if __name__ == "__main__":

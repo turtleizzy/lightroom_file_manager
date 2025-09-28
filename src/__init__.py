@@ -1,1 +1,1 @@
-# File Manager Package
+# Lightroom File Manager Package

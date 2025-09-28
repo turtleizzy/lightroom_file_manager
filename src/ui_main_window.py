@@ -352,7 +352,7 @@ class Ui_MainWindow(object):
     # setupUi
 
     def retranslateUi(self, MainWindow):
-        MainWindow.setWindowTitle(QCoreApplication.translate("MainWindow", u"File Manager - \u79fb\u52a8\u8bbe\u5907\u6587\u4ef6\u540c\u6b65\u5668", None))
+        MainWindow.setWindowTitle(QCoreApplication.translate("MainWindow", u"Lightroom File Manager - Lightroom Mobile\u6587\u4ef6\u540c\u6b65\u5668", None))
         self.sourceGroup.setTitle(QCoreApplication.translate("MainWindow", u"\u6e90\u8bbe\u5907 (\u79fb\u52a8\u8bbe\u5907)", None))
         self.mountButton.setText(QCoreApplication.translate("MainWindow", u"\u6302\u8f7d\u79fb\u52a8\u8bbe\u5907", None))
         self.sourcePathEdit.setPlaceholderText(QCoreApplication.translate("MainWindow", u"\u79fb\u52a8\u8bbe\u5907\u6302\u8f7d\u8def\u5f84", None))

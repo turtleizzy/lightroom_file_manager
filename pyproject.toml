@@ -1,7 +1,7 @@
 [project]
-name = "file-manager"
+name = "lightroom-file-manager"
 version = "0.1.0"
-description = "GUI file manager for syncing data between mobile devices and local storage"
+description = "GUI file manager for syncing data between mobile devices and local storage, specifically designed for Adobe Lightroom Mobile"
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = [
@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.scripts]
-file-manager = "src.main:main"
+lightroom-file-manager = "src.main:main"
 
 [tool.uv]
 dev-dependencies = [

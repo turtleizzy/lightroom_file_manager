@@ -1,6 +1,6 @@
 {
     "app_dir": "AppDir",
-    "app_name": "file-manager",
+    "app_name": "lightroom-file-manager",
     "app_version": "1.0.0",
     "app_description": "GUI file manager for syncing data between mobile devices and local storage",
     "app_vendor": "File Manager Project",
@@ -30,6 +30,6 @@
     "linuxdeployqt_options": [
         "--appimage"
     ],
-    "desktop_file": "AppDir/file-manager.desktop",
-    "icon_file": "AppDir/file-manager.svg"
+    "desktop_file": "AppDir/lightroom-file-manager.desktop",
+    "icon_file": "AppDir/lightroom-file-manager.svg"
 }

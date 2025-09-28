@@ -137,7 +137,7 @@ class MainWindow(QMainWindow):
         self.ui.targetPathEdit.setText("/media")
 
         # 设置窗口标题
-        self.setWindowTitle("文件管理器 - 移动设备文件同步器")
+        self.setWindowTitle("Lightroom File Manager - Lightroom Mobile文件同步器")
 
     def _setup_tree_view(self, tree_view, model, filter_model):
         """设置TreeView和相关模型"""

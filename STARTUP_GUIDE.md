@@ -32,7 +32,7 @@ cd /wr/file_manager
 
 ```bash
 # 使用uv虚拟环境运行（最佳选择）
-uv run file-manager
+uv run lightroom-file-manager
 
 # 或使用uv运行Python脚本
 uv run python src/main.py
@@ -127,7 +127,7 @@ lsusb  # 检查设备是否识别
 
 ```bash
 # 使用uv虚拟环境运行（推荐）
-uv run file-manager
+uv run lightroom-file-manager
 
 # 使用uv运行Python脚本
 uv run python src/main.py
