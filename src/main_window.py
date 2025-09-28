@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem, QHeaderView, QCheckBox, QLineEdit, QPushButton,
     QFileDialog, QMessageBox, QGroupBox, QLabel, QSplitter, QAbstractItemView
 )
-from PySide6.QtCore import Qt, QTimer, Signal, QObject, QSortFilterProxyModel, QModelIndex, QRect
+from PySide6.QtCore import Qt, QTimer, Signal, QObject, QSortFilterProxyModel, QModelIndex, QRect, QEvent
 from PySide6.QtGui import QFont, QIcon, QStandardItemModel, QStandardItem
 
 from ui_main_window import Ui_MainWindow
@@ -68,6 +68,7 @@ class MainWindow(QMainWindow):
         self.progress_dialog.setWindowModality(Qt.WindowModal)
         self.progress_dialog.setAutoReset(True)
         self.progress_dialog.setAutoClose(True)
+        self.progress_dialog.canceled.connect(self._on_progress_canceled)
 
     def _connect_async_signals(self):
         """连接异步工作器信号"""
@@ -702,3 +703,20 @@ class MainWindow(QMainWindow):
 
         # 更新起始位置，为下次移动做准备
         self._drag_start_pos = current_pos
+
+    def closeEvent(self, event: QEvent) -> None:
+        """窗口关闭事件处理，自动卸载设备"""
+        try:
+            # 检查设备是否已挂载
+            if hasattr(self, 'device_manager') and self.device_manager.is_mounted:
+                print("正在退出，自动卸载移动设备...")
+                # 尝试卸载设备
+                if not self.device_manager.unmount_device():
+                    print("警告：自动卸载设备失败")
+                else:
+                    print("✅ 设备已自动卸载")
+        except Exception as e:
+            print(f"自动卸载设备时发生错误: {str(e)}")
+        finally:
+            # 继续正常的关闭流程
+            event.accept()
